@@ -24,13 +24,16 @@ pub trait Verifier: Send + Sync + 'static {
     async fn check(&self, label_photo: PathBuf) -> Result<Details, String>;
 }
 
-/// Stands in until OCR and lookup exist: every check asks for a manual one.
+/// Stands in until OCR exists: every check asks for an inventory lookup instead.
 pub struct NotConfigured;
 
 #[async_trait]
 impl Verifier for NotConfigured {
     async fn check(&self, _: PathBuf) -> Result<Details, String> {
-        Err("Automatic checking isn't set up yet. Check the details and verify by hand.".into())
+        Err(
+            "Label photos can't be read automatically yet. Look the bowl up in the inventory."
+                .into(),
+        )
     }
 }
 

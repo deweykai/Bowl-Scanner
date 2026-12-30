@@ -109,6 +109,12 @@ button:disabled {
   color: var(--on-accent);
   font-weight: 600;
 }
+.yellow {
+  border-color: #d9a900;
+  background: var(--yellow);
+  color: var(--on-yellow);
+  font-weight: 600;
+}
 .danger {
   color: var(--danger);
 }

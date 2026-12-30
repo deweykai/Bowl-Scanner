@@ -6,6 +6,7 @@
   import { follow } from './router.svelte'
   import { session } from './session.svelte'
   import StatusMark from './StatusMark.svelte'
+  import VerifyDialog from './VerifyDialog.svelte'
 
   interface Props {
     bowl: Bowl
@@ -53,6 +54,14 @@
     lookingUp = true
     await onlookup(serial)
     lookingUp = false
+  }
+
+  let confirming = $state(false)
+
+  function verify() {
+    // With no serial number neither way can work, so go straight to the error.
+    if (serial) confirming = true
+    else onverify()
   }
 
   let label = $derived(bowl.photos.find((p) => p.kind === 'label'))
@@ -113,7 +122,7 @@
       {#if !readonly}
         <div class="lookup">
           {#if session.user?.inventory_enabled}
-            <button onclick={lookup} disabled={!serial || lookingUp}>
+            <button class="yellow" onclick={lookup} disabled={!serial || lookingUp}>
               {lookingUp ? 'Looking up…' : 'Look up in inventory'}
             </button>
           {:else}
@@ -166,10 +175,18 @@
     {#if !readonly}
       <div class="actions">
         {#if status === 'unchecked' || status === 'failed'}
-          <button class="primary" onclick={onverify}>Verify by hand</button>
+          <button onclick={verify}>Verify by hand</button>
         {/if}
         <button class="danger" onclick={ondelete}>Remove bowl</button>
       </div>
+      {#if confirming}
+        <VerifyDialog
+          canLookup={session.user?.inventory_enabled ?? false}
+          onlookup={lookup}
+          {onverify}
+          onclose={() => (confirming = false)}
+        />
+      {/if}
     {/if}
   </div>
 </li>
@@ -231,12 +248,6 @@
   .lookup {
     display: grid;
     align-items: end;
-  }
-  .lookup button {
-    border-color: #d9a900;
-    background: var(--yellow);
-    color: var(--on-yellow);
-    font-weight: 600;
   }
   .wide {
     grid-column: 1 / -1;
