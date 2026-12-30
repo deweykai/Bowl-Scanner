@@ -1,0 +1,9 @@
+# Only what the build needs. In particular backend/data, which holds the
+# database, photos and inventory key, must never end up in an image.
+*
+!backend/Cargo.toml
+!backend/Cargo.lock
+!backend/src
+!frontend
+frontend/node_modules
+frontend/dist

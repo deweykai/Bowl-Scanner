@@ -23,6 +23,27 @@ Open http://127.0.0.1:3000. The first visit asks you to create the first user, w
 Create the first user before opening the app to a network: until then, anyone
 who can reach it can. Use an HTTPS reverse proxy on any network you don't trust.
 
+## Run with Docker
+
+```sh
+docker build -t bowl-scanner .
+docker run -d --name bowl-scanner --restart unless-stopped \
+  -p 127.0.0.1:3000:3000 -v bowl-data:/data bowl-scanner
+```
+
+Once the first user exists, replace `127.0.0.1:3000:3000` with `3000:3000` to
+reach it from other devices. The database and photos live in the `bowl-data`
+volume, which outlives the container: to update, build again, then
+`docker stop bowl-scanner`, `docker rm bowl-scanner` and repeat the `docker run`.
+
+To bring in data from running without Docker, stop the server and copy it into
+a new volume before the first `docker run`:
+
+```sh
+docker run --rm -u root -v bowl-data:/data -v "$PWD/backend/data:/from:ro" \
+  bowl-scanner sh -c 'cp -r /from/. /data && chown -R bowls /data'
+```
+
 ## Inventory lookup
 
 An admin sets one Odoo API key for everyone on the Admin page. A lookup finds the
