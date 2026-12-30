@@ -87,6 +87,16 @@ button,
 }
 input {
   width: 100%;
+  min-width: 0;
+}
+/* iPhones otherwise size date fields to their content, spilling out of the
+   column, and centre the text. */
+input[type='date'] {
+  -webkit-appearance: none;
+  appearance: none;
+}
+input::-webkit-date-and-time-value {
+  text-align: left;
 }
 /* Clearly not editable, but still easy to read. */
 input:disabled {
@@ -151,6 +161,8 @@ button:disabled {
 }
 .field {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   align-content: start;
   gap: 0.25rem;
 }

@@ -208,7 +208,9 @@
   }
   .search {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    /* The dates sit side by side when there is room for both, and are stacked
+       otherwise. The 40% stops a third column from forming. */
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, max(10rem, 40%)), 1fr));
     gap: 0.75rem;
   }
   .search .text {
