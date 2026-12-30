@@ -267,22 +267,6 @@
       />
     </section>
 
-    {#if !locked || pkg.photos.length}
-      <section class="card">
-        <h3>Package photos</h3>
-        <PhotoGrid
-          photos={pkg.photos.map((p) => ({ id: p.id, url: packagePhotoUrl(p.id) }))}
-          subject="Package {pkg.reference}"
-          uploading={packageUploads}
-          readonly={locked}
-          ondelete={deletePackagePhoto}
-        />
-        {#if !locked}
-          <PhotoButton label="Add package photos" multiple onfiles={uploadPackagePhotos} />
-        {/if}
-      </section>
-    {/if}
-
     <h2>Bowls ({pkg.bowls.length})</h2>
     <ul class="list">
       {#each pkg.bowls as bowl, i (bowl.id)}
@@ -307,6 +291,25 @@
 
     {#if mayEdit}
       <button onclick={addBowl} disabled={closed}>Add bowl</button>
+    {/if}
+
+    {#if !locked || pkg.photos.length}
+      <section class="card">
+        <h3>Package photos</h3>
+        <PhotoGrid
+          photos={pkg.photos.map((p) => ({ id: p.id, url: packagePhotoUrl(p.id) }))}
+          subject="Package {pkg.reference}"
+          uploading={packageUploads}
+          readonly={locked}
+          ondelete={deletePackagePhoto}
+        />
+        {#if !locked}
+          <PhotoButton label="Add package photos" multiple onfiles={uploadPackagePhotos} />
+        {/if}
+      </section>
+    {/if}
+
+    {#if mayEdit}
       <div class="confirm">
         {#if closed}
           <button class="primary" onclick={() => setStatus(api.reopenPackage)}>Reopen package</button>
