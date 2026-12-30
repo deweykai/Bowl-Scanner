@@ -37,6 +37,8 @@
     )
   }
 
+  // The server checks the length, so that a problem is explained on the page
+  // rather than in a browser pop-up that soon disappears.
   function setPassword(event: SubmitEvent) {
     event.preventDefault()
     void attempt(async () => {
@@ -81,8 +83,6 @@
             <input
               type="password"
               bind:value={password}
-              required
-              minlength="8"
               autocomplete="new-password"
             />
           </label>

@@ -47,7 +47,7 @@
     </label>
     <label class="field">
       <span>New password (at least 8 characters)</span>
-      <input type="password" bind:value={next} required minlength="8" autocomplete="new-password" />
+      <input type="password" bind:value={next} required autocomplete="new-password" />
     </label>
     <Outcome result={passwordResult} />
     <button class="primary">Change password</button>

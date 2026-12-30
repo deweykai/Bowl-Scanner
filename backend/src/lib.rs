@@ -17,10 +17,12 @@ use std::{
 use axum::{
     Router,
     extract::DefaultBodyLimit,
+    http::{HeaderValue, header},
     routing::{get, patch, post, put},
 };
 use tower_http::{
     services::{ServeDir, ServeFile},
+    set_header::SetResponseHeader,
     trace::TraceLayer,
 };
 
@@ -102,7 +104,13 @@ pub fn router(state: AppState, static_dir: &Path) -> Router {
         .with_state(state);
 
     // Unknown paths get index.html so client-side routes survive a reload.
-    let spa = ServeDir::new(static_dir).fallback(ServeFile::new(static_dir.join("index.html")));
+    let files = ServeDir::new(static_dir).fallback(ServeFile::new(static_dir.join("index.html")));
+    // Browsers may keep these files but must check for a newer build each time.
+    let spa = SetResponseHeader::overriding(
+        files,
+        header::CACHE_CONTROL,
+        HeaderValue::from_static("no-cache"),
+    );
 
     Router::new()
         .nest("/api", api)

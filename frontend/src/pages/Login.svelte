@@ -50,7 +50,6 @@
         type="password"
         bind:value={password}
         required
-        minlength={setup ? 8 : undefined}
         autocomplete={setup ? 'new-password' : 'current-password'}
       />
     </label>

@@ -80,7 +80,6 @@
           type="password"
           bind:value={added.password}
           required
-          minlength="8"
           autocomplete="new-password"
         />
       </label>
