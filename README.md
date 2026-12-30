@@ -29,6 +29,7 @@ An admin sets one Odoo API key for everyone on the Admin page. A lookup finds th
 product in the Bowls category whose internal reference is the serial number,
 and copies its Size, Note and Alchemy properties and its stock location
 (`backend/src/inventory.rs`). It only reads.
+Bowls that were found link to their product page, which needs an Odoo login.
 
 Only the server uses the key; it is never sent to a browser. It is stored
 unencrypted in `bowls.db`, so protect that file and its backups, and use a

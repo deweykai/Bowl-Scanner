@@ -19,6 +19,12 @@ pub struct Inventory {
     base_url: String,
 }
 
+/// A bowl found in the inventory.
+pub struct Found {
+    pub id: i64,
+    pub details: Details,
+}
+
 #[derive(Deserialize)]
 struct Product {
     id: i64,
@@ -82,7 +88,7 @@ impl Inventory {
     }
 
     /// Finds the bowl whose internal reference is `serial`, if there is one.
-    pub async fn find(&self, key: &str, serial: &str) -> Result<Option<Details>> {
+    pub async fn find(&self, key: &str, serial: &str) -> Result<Option<Found>> {
         let domain = json!([
             ["default_code", "=", serial],
             ["categ_id.complete_name", "=", CATEGORY]
@@ -125,13 +131,22 @@ impl Inventory {
                 .map(|p| p.value.clone())
                 .unwrap_or_default()
         };
-        Ok(Some(Details {
+        let details = Details {
             serial: serial.to_owned(),
             size: property("Size"),
             note: property("Note"),
             alchemy: property("Alchemy"),
             previous_location: locations.join(", "),
+        };
+        Ok(Some(Found {
+            id: product.id,
+            details,
         }))
+    }
+
+    /// The product's page in Odoo, for people who can log in there.
+    pub fn product_url(&self, id: i64) -> String {
+        format!("{}/odoo/product.product/{id}", self.base_url)
     }
 
     async fn search<T: DeserializeOwned>(

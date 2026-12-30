@@ -528,6 +528,10 @@ async fn inventory_lookup_fills_in_and_verifies() {
     assert_eq!(found["status"], "verified");
     app.cookie = ana.clone();
 
+    // Before a lookup there is no product page to open.
+    let product = format!("/api/bowls/{bowl}/product");
+    assert_eq!(app.raw("GET", &product, vec![]).await.0, 404);
+
     // The inventory replaces what was typed.
     let (status, found) = app.send("POST", &lookup, serial.clone()).await;
     assert_eq!(status, 200);
@@ -537,10 +541,24 @@ async fn inventory_lookup_fills_in_and_verifies() {
     assert_eq!(found["alchemy"], "MORGANITE");
     assert_eq!(found["previous_location"], "Studio / Bay 05 / Shelf 5");
 
+    // The product page can be opened, and still can after other edits.
+    assert_eq!(found["in_inventory"], true);
+    app.send("PATCH", &uri, json!({"note": "E+6"})).await;
+    let request = Request::get(&product)
+        .header(header::COOKIE, &app.cookie)
+        .body(Body::empty())
+        .unwrap();
+    let response = app.router.clone().oneshot(request).await.unwrap();
+    assert_eq!(response.status(), 303);
+    let location = response.headers()[header::LOCATION].to_str().unwrap();
+    assert!(location.ends_with("/odoo/product.product/7"), "{location}");
+    app.send("POST", &lookup, serial.clone()).await;
+
     // A serial that was never saved is refused, leaving the bowl alone.
     let unsaved = json!({"serial": "999"});
     assert_eq!(app.send("POST", &lookup, unsaved.clone()).await.0, 409);
-    app.send("PATCH", &uri, unsaved.clone()).await;
+    let (_, renamed) = app.send("PATCH", &uri, unsaved.clone()).await;
+    assert_eq!(renamed["in_inventory"], false, "now a different bowl");
     let (_, missing) = app.send("POST", &lookup, unsaved).await;
     assert_eq!(missing["status"], "failed");
     assert!(missing["status_detail"].as_str().unwrap().contains("999"));

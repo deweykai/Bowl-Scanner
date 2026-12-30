@@ -49,6 +49,8 @@ export interface Bowl extends BowlDetails {
   status: BowlStatus
   status_detail: string
   verified_by: string | null
+  /** Whether a lookup found the bowl, so its product page can be opened. */
+  in_inventory: boolean
   photos: { id: number; kind: PhotoKind }[]
 }
 
@@ -150,5 +152,8 @@ export const bowlName = (b: BowlDetails) =>
   [`[${b.serial || 'No serial number'}]`, b.size, b.note, b.alchemy].filter(Boolean).join(' ')
 
 export const photoUrl = (id: number) => `/api/photos/${id}`
+
+/** Redirects to the bowl's product page in Odoo. */
+export const productUrl = (bowlId: number) => `/api/bowls/${bowlId}/product`
 
 export const errorMessage = (e: unknown) => (e instanceof Error ? e.message : String(e))

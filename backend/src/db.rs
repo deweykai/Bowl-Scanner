@@ -30,6 +30,8 @@ const MIGRATIONS: &[&str] = &[
          WHERE is_admin AND deleted_at IS NULL AND inventory_key IS NOT NULL
          ORDER BY id LIMIT 1;
      ALTER TABLE users DROP COLUMN inventory_key;",
+    // The Odoo product a lookup matched, until the serial number changes.
+    "ALTER TABLE bowls ADD COLUMN inventory_id INTEGER",
 ];
 
 #[derive(Clone)]

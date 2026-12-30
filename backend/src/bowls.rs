@@ -3,7 +3,7 @@ use axum::{
     body::Bytes,
     extract::{Path, Query, State},
     http::{StatusCode, header},
-    response::IntoResponse,
+    response::{IntoResponse, Redirect},
 };
 use rusqlite::{Connection, OptionalExtension, Row, params};
 use serde::{Deserialize, Serialize};
@@ -26,6 +26,8 @@ pub struct Bowl {
     pub status_detail: String,
     /// Display name of whoever verified the bowl by hand.
     pub verified_by: Option<String>,
+    /// Whether a lookup found the bowl, so its product page can be opened.
+    pub in_inventory: bool,
     pub photos: Vec<Photo>,
 }
 
@@ -135,6 +137,7 @@ fn from_row(r: &Row) -> rusqlite::Result<Bowl> {
         status: r.get("status")?,
         status_detail: r.get("status_detail")?,
         verified_by: r.get("verifier")?,
+        in_inventory: r.get::<_, Option<i64>>("inventory_id")?.is_some(),
         photos: Vec::new(),
     })
 }
@@ -255,6 +258,9 @@ pub async fn update(
                 previous_location: pick(update.previous_location, &before.previous_location),
                 alchemy: pick(update.alchemy, &before.alchemy),
             };
+            if after.serial != before.serial {
+                c.execute("UPDATE bowls SET inventory_id = NULL WHERE id = ?1", [id])?;
+            }
             if after != before {
                 after.save(c, id)?;
                 c.execute(
@@ -330,7 +336,8 @@ pub async fn lookup(
             // The bowl may have changed while the inventory was answering.
             require_editable(c, id, &user)?;
             require_serial(c, id, &serial)?;
-            let (status, detail) = match found {
+            let inventory_id = found.as_ref().map(|f| f.id);
+            let (status, detail) = match found.map(|f| f.details) {
                 Some(found) => {
                     let missing: Vec<&str> = [
                         ("size", &found.size),
@@ -369,14 +376,35 @@ pub async fn lookup(
                 ),
             };
             c.execute(
-                "UPDATE bowls SET status = ?2, status_detail = ?3, verified_by = NULL
+                "UPDATE bowls SET status = ?2, status_detail = ?3, verified_by = NULL,
+                                  inventory_id = ?4
                  WHERE id = ?1",
-                params![id, status, detail],
+                params![id, status, detail, inventory_id],
             )?;
             load(c, id)
         })
         .await?;
     Ok(Json(bowl))
+}
+
+/// Sends the browser to the bowl's product page in Odoo.
+pub async fn show_product(
+    _: User,
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+) -> Result<Redirect> {
+    let product: Option<i64> = state
+        .db
+        .call(move |c| {
+            Ok(
+                c.query_row("SELECT inventory_id FROM bowls WHERE id = ?1", [id], |r| {
+                    r.get(0)
+                })?,
+            )
+        })
+        .await?;
+    let product = product.ok_or(AppError::NotFound)?;
+    Ok(Redirect::to(&state.inventory.product_url(product)))
 }
 
 fn require_serial(c: &Connection, bowl_id: i64, serial: &str) -> Result<()> {

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { bowlName, photoUrl, type Bowl, type BowlDetails, type PhotoKind } from './api'
+  import { bowlName, photoUrl, productUrl, type Bowl, type BowlDetails, type PhotoKind } from './api'
   import Field from './Field.svelte'
   import PhotoButton from './PhotoButton.svelte'
   import { follow } from './router.svelte'
@@ -77,6 +77,9 @@
       <p class="muted">Verified by {bowl.verified_by}</p>
     {:else if status === 'verified' && bowl.status_detail}
       <p class="muted">{bowl.status_detail}</p>
+    {/if}
+    {#if bowl.in_inventory}
+      <a class="product" href={productUrl(bowl.id)} target="_blank" rel="noopener">View in Odoo ↗</a>
     {/if}
 
     <section>
@@ -232,6 +235,9 @@
   }
   .details[hidden] {
     display: none;
+  }
+  .product {
+    justify-self: start;
   }
   .lookup {
     display: grid;

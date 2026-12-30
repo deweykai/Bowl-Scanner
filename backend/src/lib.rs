@@ -87,6 +87,7 @@ pub fn router(state: AppState, static_dir: &Path) -> Router {
         .route("/export", post(export::export))
         .route("/bowls", get(bowls::list))
         .route("/bowls/{id}", patch(bowls::update).delete(bowls::delete))
+        .route("/bowls/{id}/product", get(bowls::show_product))
         .route("/bowls/{id}/lookup", post(bowls::lookup))
         .route("/bowls/{id}/verify", post(bowls::verify))
         .route(
