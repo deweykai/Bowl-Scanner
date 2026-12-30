@@ -294,8 +294,8 @@
     {/if}
 
     {#if !locked || pkg.photos.length}
-      <section class="card">
-        <h3>Package photos</h3>
+      <h2 id="package-photos">Package photos</h2>
+      <section class="card" aria-labelledby="package-photos">
         <PhotoGrid
           photos={pkg.photos.map((p) => ({ id: p.id, url: packagePhotoUrl(p.id) }))}
           subject="Package {pkg.reference}"
