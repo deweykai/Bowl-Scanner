@@ -2,6 +2,7 @@
   import { bowlName, photoUrl, productUrl, type Bowl, type BowlDetails, type PhotoKind } from './api'
   import Field from './Field.svelte'
   import PhotoButton from './PhotoButton.svelte'
+  import PhotoGrid from './PhotoGrid.svelte'
   import { follow } from './router.svelte'
   import { session } from './session.svelte'
   import StatusMark from './StatusMark.svelte'
@@ -149,25 +150,13 @@
     {#if !readonly || extras.length}
       <section>
         <h3>Additional photos</h3>
-        {#if extras.length || uploads.extra}
-          <ul class="photos">
-            {#each extras as photo, i (photo.id)}
-              <li>
-                <a href={photoUrl(photo.id)} target="_blank" rel="noopener">
-                  <img src={photoUrl(photo.id)} alt="Bowl {number}, photo {i + 1}" loading="lazy" />
-                </a>
-                {#if !readonly}
-                  <button
-                    class="remove"
-                    aria-label="Delete photo {i + 1}"
-                    onclick={() => ondeletephoto(photo.id)}>×</button
-                  >
-                {/if}
-              </li>
-            {/each}
-            {#if uploads.extra}<li class="muted">Uploading {uploads.extra}…</li>{/if}
-          </ul>
-        {/if}
+        <PhotoGrid
+          photos={extras.map((p) => ({ id: p.id, url: photoUrl(p.id) }))}
+          subject="Bowl {number}"
+          uploading={uploads.extra}
+          {readonly}
+          ondelete={ondeletephoto}
+        />
         {#if !readonly}
           <PhotoButton label="Add photos" multiple onfiles={(files) => onupload('extra', files)} />
         {/if}
@@ -263,32 +252,6 @@
     max-height: 14rem;
     margin-bottom: 0.75rem;
     border-radius: var(--radius);
-  }
-  .photos {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.75rem;
-    margin-bottom: 0.75rem;
-  }
-  .photos li {
-    position: relative;
-  }
-  .photos img {
-    display: block;
-    width: 6rem;
-    height: 6rem;
-    object-fit: cover;
-    border-radius: var(--radius);
-  }
-  .remove {
-    position: absolute;
-    top: 0;
-    right: 0;
-    width: 2.25rem;
-    min-height: 2.25rem;
-    padding: 0;
-    font-size: 1.25rem;
   }
   .actions {
     display: flex;

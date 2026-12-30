@@ -5,6 +5,7 @@ mod error;
 mod export;
 mod inventory;
 mod packages;
+mod photos;
 mod settings;
 mod users;
 pub mod verify;
@@ -85,6 +86,14 @@ pub fn router(state: AppState, static_dir: &Path) -> Router {
         )
         .route("/packages/{id}/close", post(packages::close))
         .route("/packages/{id}/reopen", post(packages::reopen))
+        .route(
+            "/packages/{id}/photos",
+            post(packages::upload_photo).layer(DefaultBodyLimit::max(MAX_PHOTO_BYTES)),
+        )
+        .route(
+            "/package-photos/{id}",
+            get(packages::show_photo).delete(packages::delete_photo),
+        )
         .route("/packages/{id}/bowls", post(bowls::create))
         .route("/export", post(export::export))
         .route("/bowls", get(bowls::list))

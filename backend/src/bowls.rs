@@ -2,18 +2,18 @@ use axum::{
     Json,
     body::Bytes,
     extract::{Path, Query, State},
-    http::{StatusCode, header},
-    response::{IntoResponse, Redirect},
+    http::StatusCode,
+    response::{Redirect, Response},
 };
 use rusqlite::{Connection, OptionalExtension, Row, params};
 use serde::{Deserialize, Serialize};
 
 use crate::{
     AppState,
-    auth::{User, random_hex},
+    auth::User,
     error::{AppError, Result, is_unique_violation},
     packages::{self, reference},
-    settings, verify,
+    photos, settings, verify,
 };
 
 #[derive(Serialize)]
@@ -111,7 +111,7 @@ pub struct Photo {
     pub kind: PhotoKind,
 }
 
-fn photos(c: &Connection, bowl_id: i64) -> Result<Vec<Photo>> {
+fn load_photos(c: &Connection, bowl_id: i64) -> Result<Vec<Photo>> {
     let mut stmt =
         c.prepare_cached("SELECT id, kind FROM photos WHERE bowl_id = ?1 ORDER BY id")?;
     let rows = stmt.query_map([bowl_id], |r| {
@@ -144,7 +144,7 @@ fn from_row(r: &Row) -> rusqlite::Result<Bowl> {
 
 fn load(c: &Connection, id: i64) -> Result<Bowl> {
     let mut bowl = c.query_row(&format!("{SELECT} WHERE b.id = ?1"), [id], from_row)?;
-    bowl.photos = photos(c, id)?;
+    bowl.photos = load_photos(c, id)?;
     Ok(bowl)
 }
 
@@ -153,7 +153,7 @@ pub fn for_package(c: &Connection, package_id: i64) -> Result<Vec<Bowl>> {
     let rows = stmt.query_map([package_id], from_row)?;
     let mut bowls = rows.collect::<rusqlite::Result<Vec<_>>>()?;
     for bowl in &mut bowls {
-        bowl.photos = photos(c, bowl.id)?;
+        bowl.photos = load_photos(c, bowl.id)?;
     }
     Ok(bowls)
 }
@@ -294,7 +294,7 @@ pub async fn delete(
         })
         .await?;
     for file in files {
-        remove_file(&state, &file).await;
+        photos::remove(&state, &file).await;
     }
     Ok(StatusCode::NO_CONTENT)
 }
@@ -467,8 +467,7 @@ pub async fn upload_photo(
     Query(UploadQuery { kind }): Query<UploadQuery>,
     body: Bytes,
 ) -> Result<(StatusCode, Json<Bowl>)> {
-    let (extension, content_type) = image_type(&body)
-        .ok_or_else(|| AppError::bad("Photos must be JPEG, PNG or WebP images."))?;
+    photos::image_type(&body)?;
     // Check before writing the file, and again when recording it below.
     let uploader = user.clone();
     state
@@ -476,10 +475,8 @@ pub async fn upload_photo(
         .call(move |c| require_editable(c, bowl_id, &uploader))
         .await?;
 
-    let filename = format!("{}.{extension}", random_hex());
-    tokio::fs::write(state.photo_dir.join(&filename), &body).await?;
-
-    let stored_name = filename.clone();
+    let stored = photos::store(&state, &body).await?;
+    let photo = stored.clone();
     let recorded = state
         .db
         .call(move |c| {
@@ -510,7 +507,7 @@ pub async fn upload_photo(
             c.execute(
                 "INSERT INTO photos (bowl_id, kind, filename, content_type)
                  VALUES (?1, ?2, ?3, ?4)",
-                params![bowl_id, kind, stored_name, content_type],
+                params![bowl_id, kind, photo.filename, photo.content_type],
             )?;
             Ok((load(c, bowl_id)?, replaced, check_id))
         })
@@ -519,12 +516,12 @@ pub async fn upload_photo(
     let (bowl, replaced, check_id) = match recorded {
         Ok(ok) => ok,
         Err(e) => {
-            remove_file(&state, &filename).await;
+            photos::remove(&state, &stored.filename).await;
             return Err(e);
         }
     };
     if let Some(old) = replaced {
-        remove_file(&state, &old).await;
+        photos::remove(&state, &old).await;
     }
     if let Some(check_id) = check_id {
         verify::spawn_check(&state, bowl_id, check_id);
@@ -536,7 +533,7 @@ pub async fn show_photo(
     _: User,
     State(state): State<AppState>,
     Path(id): Path<i64>,
-) -> Result<impl IntoResponse> {
+) -> Result<Response> {
     let (filename, content_type): (String, String) = state
         .db
         .call(move |c| {
@@ -547,19 +544,7 @@ pub async fn show_photo(
             )?)
         })
         .await?;
-    let bytes = tokio::fs::read(state.photo_dir.join(filename)).await?;
-    Ok((
-        [
-            (header::CONTENT_TYPE, content_type),
-            // Photo ids are never reused and photos never change.
-            (
-                header::CACHE_CONTROL,
-                "private, max-age=31536000, immutable".into(),
-            ),
-            (header::X_CONTENT_TYPE_OPTIONS, "nosniff".into()),
-        ],
-        bytes,
-    ))
+    photos::serve(&state, &filename, content_type).await
 }
 
 /// Deletes an additional photo. Label photos can only be replaced.
@@ -586,27 +571,6 @@ pub async fn delete_photo(
             Ok((load(c, bowl_id)?, filename))
         })
         .await?;
-    remove_file(&state, &filename).await;
+    photos::remove(&state, &filename).await;
     Ok(Json(bowl))
-}
-
-/// Removes a photo the database no longer refers to. Failure only wastes disk
-/// space, so it is logged rather than reported.
-pub async fn remove_file(state: &AppState, filename: &str) {
-    if let Err(e) = tokio::fs::remove_file(state.photo_dir.join(filename)).await {
-        tracing::warn!("could not remove photo {filename}: {e}");
-    }
-}
-
-/// Identifies an image by its contents, ignoring what the client claims.
-fn image_type(bytes: &[u8]) -> Option<(&'static str, &'static str)> {
-    if bytes.starts_with(&[0xFF, 0xD8, 0xFF]) {
-        Some(("jpg", "image/jpeg"))
-    } else if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
-        Some(("png", "image/png"))
-    } else if bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(b"WEBP") {
-        Some(("webp", "image/webp"))
-    } else {
-        None
-    }
 }

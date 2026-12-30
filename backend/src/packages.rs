@@ -1,7 +1,9 @@
 use axum::{
     Json,
+    body::Bytes,
     extract::{Path, State},
     http::StatusCode,
+    response::Response,
 };
 use rusqlite::{Connection, Row, params};
 use serde::{Deserialize, Serialize};
@@ -11,6 +13,7 @@ use crate::{
     auth::User,
     bowls::{self, Bowl},
     error::{AppError, Result},
+    photos,
 };
 
 #[derive(Clone, Serialize)]
@@ -145,6 +148,8 @@ pub async fn create(
 pub struct PackageDetail {
     #[serde(flatten)]
     package: Package,
+    /// Photos of the package itself.
+    photos: Vec<PackagePhoto>,
     bowls: Vec<Bowl>,
 }
 
@@ -158,6 +163,7 @@ pub async fn show(
         .call(move |c| {
             Ok(PackageDetail {
                 package: Package::load(c, id)?,
+                photos: load_photos(c, id)?,
                 bowls: bowls::for_package(c, id)?,
             })
         })
@@ -225,7 +231,8 @@ pub async fn delete(
             require_editable(c, id, &user)?;
             let mut stmt = c.prepare(
                 "SELECT filename FROM photos
-                 WHERE bowl_id IN (SELECT id FROM bowls WHERE package_id = ?1)",
+                 WHERE bowl_id IN (SELECT id FROM bowls WHERE package_id = ?1)
+                 UNION ALL SELECT filename FROM package_photos WHERE package_id = ?1",
             )?;
             let files = stmt
                 .query_map([id], |r| r.get(0))?
@@ -235,7 +242,7 @@ pub async fn delete(
         })
         .await?;
     for file in files {
-        bowls::remove_file(&state, &file).await;
+        photos::remove(&state, &file).await;
     }
     Ok(StatusCode::NO_CONTENT)
 }
@@ -301,4 +308,93 @@ fn check_date(date: &str) -> Result<()> {
     time::Date::parse(date, &format)
         .map(|_| ())
         .map_err(|_| AppError::bad("Enter a valid date."))
+}
+
+#[derive(Serialize)]
+pub struct PackagePhoto {
+    id: i64,
+}
+
+fn load_photos(c: &Connection, package_id: i64) -> Result<Vec<PackagePhoto>> {
+    let mut stmt = c.prepare("SELECT id FROM package_photos WHERE package_id = ?1 ORDER BY id")?;
+    let rows = stmt.query_map([package_id], |r| Ok(PackagePhoto { id: r.get(0)? }))?;
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
+}
+
+/// Stores the photo in the request body and returns all of the package's own.
+pub async fn upload_photo(
+    user: User,
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+    body: Bytes,
+) -> Result<(StatusCode, Json<Vec<PackagePhoto>>)> {
+    photos::image_type(&body)?;
+    // Check before writing the file, and again when recording it below.
+    let uploader = user.clone();
+    state
+        .db
+        .call(move |c| require_editable(c, id, &uploader))
+        .await?;
+
+    let stored = photos::store(&state, &body).await?;
+    let photo = stored.clone();
+    let recorded = state
+        .db
+        .call(move |c| {
+            require_editable(c, id, &user)?;
+            c.execute(
+                "INSERT INTO package_photos (package_id, filename, content_type)
+                 VALUES (?1, ?2, ?3)",
+                params![id, photo.filename, photo.content_type],
+            )?;
+            load_photos(c, id)
+        })
+        .await;
+    match recorded {
+        Ok(photos) => Ok((StatusCode::CREATED, Json(photos))),
+        Err(e) => {
+            photos::remove(&state, &stored.filename).await;
+            Err(e)
+        }
+    }
+}
+
+pub async fn show_photo(
+    _: User,
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+) -> Result<Response> {
+    let (filename, content_type): (String, String) = state
+        .db
+        .call(move |c| {
+            Ok(c.query_row(
+                "SELECT filename, content_type FROM package_photos WHERE id = ?1",
+                [id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )?)
+        })
+        .await?;
+    photos::serve(&state, &filename, content_type).await
+}
+
+pub async fn delete_photo(
+    user: User,
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+) -> Result<Json<Vec<PackagePhoto>>> {
+    let (left, filename) = state
+        .db
+        .call(move |c| {
+            let (package_id, filename): (i64, String) = c.query_row(
+                "SELECT package_id, filename FROM package_photos WHERE id = ?1",
+                [id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )?;
+            require_editable(c, package_id, &user)?;
+            c.execute("DELETE FROM package_photos WHERE id = ?1", [id])?;
+            Ok((load_photos(c, package_id)?, filename))
+        })
+        .await?;
+    photos::remove(&state, &filename).await;
+    Ok(Json(left))
 }

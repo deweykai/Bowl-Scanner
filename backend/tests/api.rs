@@ -799,3 +799,65 @@ async fn only_the_owner_or_an_admin_can_change_a_package() {
         200
     );
 }
+
+#[tokio::test]
+async fn packages_have_photos_of_their_own() {
+    let mut app = App::ready(NotConfigured).await;
+    app.new_package().await;
+    let uri = "/api/packages/1/photos";
+    let html = b"<script>".to_vec();
+    assert_eq!(app.raw("POST", uri, html).await.0, 400);
+    for _ in 0..2 {
+        assert_eq!(app.raw("POST", uri, JPEG.to_vec()).await.0, 201);
+    }
+    let bowl = app.new_bowl(1).await;
+    app.upload(bowl, "extra").await;
+    let package = app.get("/api/packages/1").await;
+    assert_eq!(package["photos"], json!([{"id": 1}, {"id": 2}]));
+    assert_eq!(package["bowls"][0]["photos"].as_array().unwrap().len(), 1);
+
+    // Others can look but not touch.
+    let ana = app.cookie.clone();
+    let ben = json!({"username": "ben", "display_name": "Ben", "password": "password1"});
+    app.send("POST", "/api/users", ben.clone()).await;
+    app.send("POST", "/api/login", ben).await;
+    let photo = "/api/package-photos/1";
+    let (status, bytes) = app.raw("GET", photo, vec![]).await;
+    assert_eq!((status.as_u16(), bytes.as_slice()), (200, JPEG));
+    assert_eq!(app.raw("POST", uri, JPEG.to_vec()).await.0, 403);
+    assert_eq!(app.send("DELETE", photo, Value::Null).await.0, 403);
+    app.cookie = String::new();
+    assert_eq!(app.raw("GET", photo, vec![]).await.0, 401);
+    app.cookie = ana;
+
+    let (status, left) = app.send("DELETE", photo, Value::Null).await;
+    assert_eq!((status, left), (200, json!([{"id": 2}])));
+    assert_eq!(app.photo_files(), 2);
+
+    // Confirming locks them; deleting the package removes them.
+    app.send("PATCH", "/api/packages/1", json!({"destination": "Shop"}))
+        .await;
+    app.send("PATCH", "/api/bowls/1", json!({"serial": "SN1"}))
+        .await;
+    app.send("POST", "/api/bowls/1/verify", Value::Null).await;
+    assert_eq!(
+        app.send("POST", "/api/packages/1/close", Value::Null)
+            .await
+            .0,
+        200
+    );
+    assert_eq!(app.raw("POST", uri, JPEG.to_vec()).await.0, 409);
+    assert_eq!(
+        app.send("DELETE", "/api/package-photos/2", Value::Null)
+            .await
+            .0,
+        409
+    );
+    app.send("POST", "/api/packages/1/reopen", Value::Null)
+        .await;
+    assert_eq!(
+        app.send("DELETE", "/api/packages/1", Value::Null).await.0,
+        204
+    );
+    assert_eq!(app.photo_files(), 0);
+}

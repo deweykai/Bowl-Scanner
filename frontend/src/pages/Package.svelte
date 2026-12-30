@@ -4,6 +4,7 @@
     api,
     bowlName,
     errorMessage,
+    packagePhotoUrl,
     type Bowl,
     type BowlDetails,
     type Package,
@@ -14,6 +15,8 @@
   import BowlRow from '../lib/BowlRow.svelte'
   import Field from '../lib/Field.svelte'
   import PackageBadge from '../lib/PackageBadge.svelte'
+  import PhotoButton from '../lib/PhotoButton.svelte'
+  import PhotoGrid from '../lib/PhotoGrid.svelte'
   import { cameFrom, follow, navigate } from '../lib/router.svelte'
 
   const POLL_MS = 1500
@@ -24,6 +27,7 @@
   let error = $state('')
   let openBowl = $state<number | null>(null)
   let uploads = $state<Record<number, { label: number; extra: number }>>({})
+  let packageUploads = $state(0)
   const noUploads = { label: 0, extra: 0 }
 
   const back = cameFrom() === '/bowls' ? { href: '/bowls', name: 'Bowls' } : { href: '/', name: 'Packages' }
@@ -32,7 +36,9 @@
   // The server enforces this too.
   let mayEdit = $derived(user.is_admin || pkg?.created_by_id === user.id)
   let locked = $derived(closed || !mayEdit)
-  let uploading = $derived(Object.values(uploads).some((u) => u.label + u.extra > 0))
+  let uploading = $derived(
+    packageUploads > 0 || Object.values(uploads).some((u) => u.label + u.extra > 0),
+  )
   let checking = $derived(pkg?.bowls.some((b) => b.status === 'checking') ?? false)
   let blocker = $derived.by(() => {
     if (!pkg) return ''
@@ -164,9 +170,41 @@
     })
   }
 
+  function uploadPackagePhotos(files: File[]) {
+    packageUploads += files.length
+    void attempt(async () => {
+      try {
+        for (const file of files) {
+          try {
+            pkg!.photos = await api.uploadPackagePhoto(id, file)
+          } finally {
+            changes++
+          }
+        }
+      } catch (e) {
+        throw new Error(`Package photo was not saved. ${errorMessage(e)}`)
+      } finally {
+        packageUploads -= files.length
+      }
+    })
+  }
+
+  function deletePackagePhoto(photoId: number) {
+    if (!confirm('Delete this photo?')) return
+    void attempt(() =>
+      enqueue(async () => {
+        pkg!.photos = await api.deletePackagePhoto(photoId)
+      }),
+    )
+  }
+
   function deletePackage() {
     const count = pkg!.bowls.length
-    const contents = count ? ` with its ${count === 1 ? 'bowl' : `${count} bowls`} and all photos` : ''
+    const contents = count
+      ? ` with its ${count === 1 ? 'bowl' : `${count} bowls`} and all photos`
+      : pkg!.photos.length
+        ? ' and its photos'
+        : ''
     if (!confirm(`Delete ${pkg!.reference}${contents}? This can't be undone.`)) return
     void attempt(() =>
       enqueue(async () => {
@@ -228,6 +266,22 @@
         onsave={(reference_number) => savePackage({ reference_number })}
       />
     </section>
+
+    {#if !locked || pkg.photos.length}
+      <section class="card">
+        <h3>Package photos</h3>
+        <PhotoGrid
+          photos={pkg.photos.map((p) => ({ id: p.id, url: packagePhotoUrl(p.id) }))}
+          subject="Package {pkg.reference}"
+          uploading={packageUploads}
+          readonly={locked}
+          ondelete={deletePackagePhoto}
+        />
+        {#if !locked}
+          <PhotoButton label="Add package photos" multiple onfiles={uploadPackagePhotos} />
+        {/if}
+      </section>
+    {/if}
 
     <h2>Bowls ({pkg.bowls.length})</h2>
     <ul class="list">

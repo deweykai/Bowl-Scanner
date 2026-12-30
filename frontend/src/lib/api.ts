@@ -29,6 +29,8 @@ export interface Package {
 }
 
 export interface PackageDetail extends Package {
+  /** Photos of the package itself. */
+  photos: { id: number }[]
   bowls: Bowl[]
 }
 
@@ -135,6 +137,10 @@ export const api = {
   reopenPackage: (id: number) => request<Package>('POST', `/packages/${id}/reopen`),
 
   bowls: () => request<BowlListing[]>('GET', '/bowls'),
+  uploadPackagePhoto: (id: number, file: File) =>
+    request<{ id: number }[]>('POST', `/packages/${id}/photos`, file),
+  deletePackagePhoto: (photoId: number) =>
+    request<{ id: number }[]>('DELETE', `/package-photos/${photoId}`),
   createBowl: (packageId: number) => request<Bowl>('POST', `/packages/${packageId}/bowls`),
   updateBowl: (id: number, changes: Partial<BowlDetails>) =>
     request<Bowl>('PATCH', `/bowls/${id}`, changes),
@@ -152,6 +158,7 @@ export const bowlName = (b: BowlDetails) =>
   [`[${b.serial || 'No serial number'}]`, b.size, b.note, b.alchemy].filter(Boolean).join(' ')
 
 export const photoUrl = (id: number) => `/api/photos/${id}`
+export const packagePhotoUrl = (id: number) => `/api/package-photos/${id}`
 
 /** Redirects to the bowl's product page in Odoo. */
 export const productUrl = (bowlId: number) => `/api/bowls/${bowlId}/product`

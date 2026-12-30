@@ -32,6 +32,15 @@ const MIGRATIONS: &[&str] = &[
      ALTER TABLE users DROP COLUMN inventory_key;",
     // The Odoo product a lookup matched, until the serial number changes.
     "ALTER TABLE bowls ADD COLUMN inventory_id INTEGER",
+    // Photos of a package itself rather than of one of its bowls.
+    "CREATE TABLE package_photos (
+         id           INTEGER PRIMARY KEY AUTOINCREMENT,
+         package_id   INTEGER NOT NULL REFERENCES packages(id) ON DELETE CASCADE,
+         filename     TEXT NOT NULL,
+         content_type TEXT NOT NULL,
+         created_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+     );
+     CREATE INDEX package_photos_package ON package_photos(package_id);",
 ];
 
 #[derive(Clone)]
