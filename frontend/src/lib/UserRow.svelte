@@ -1,6 +1,7 @@
 <script lang="ts">
   import { api, errorMessage, type User } from './api'
   import Field from './Field.svelte'
+  import Outcome from './Outcome.svelte'
 
   /** One user, expandable to edit. */
   interface Props {
@@ -18,6 +19,8 @@
     onchange(await api.updateUser(user.id, changes))
 
   async function attempt(action: () => Promise<unknown>, message: string) {
+    // Cleared first, so a repeated message is seen to be new.
+    result = { ok: false, message: '' }
     try {
       await action()
       result = { ok: true, message }
@@ -86,9 +89,7 @@
           <button>Set password</button>
         </form>
       {/if}
-      {#if result.message}
-        <p class={result.ok ? 'muted' : 'error'} role="status">{result.message}</p>
-      {/if}
+      <Outcome {result} />
       {#if !self}<button class="danger" onclick={remove}>Delete user</button>{/if}
     </div>
   </details>

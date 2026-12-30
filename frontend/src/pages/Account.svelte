@@ -1,6 +1,7 @@
 <script lang="ts">
   import { api, errorMessage, type User } from '../lib/api'
   import Field from '../lib/Field.svelte'
+  import Outcome from '../lib/Outcome.svelte'
   import { follow } from '../lib/router.svelte'
   import { session } from '../lib/session.svelte'
 
@@ -16,6 +17,8 @@
 
   async function changePassword(event: SubmitEvent) {
     event.preventDefault()
+    // Cleared first, so a repeated message is seen to be new.
+    passwordResult = { ok: false, message: '' }
     try {
       await api.changePassword(current, next)
       current = next = ''
@@ -25,12 +28,6 @@
     }
   }
 </script>
-
-{#snippet outcome(result: { ok: boolean; message: string })}
-  {#if result.message}
-    <p class={result.ok ? 'muted' : 'error'} role="status">{result.message}</p>
-  {/if}
-{/snippet}
 
 <main class="narrow">
   <a href="/" onclick={follow}>← Packages</a>
@@ -52,7 +49,7 @@
       <span>New password (at least 8 characters)</span>
       <input type="password" bind:value={next} required minlength="8" autocomplete="new-password" />
     </label>
-    {@render outcome(passwordResult)}
+    <Outcome result={passwordResult} />
     <button class="primary">Change password</button>
   </form>
 </main>

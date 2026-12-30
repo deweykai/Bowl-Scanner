@@ -9,6 +9,8 @@
   --accent: light-dark(#216869, #7cc7c0);
   --on-accent: light-dark(#ffffff, #10201f);
   --danger: light-dark(#b3261e, #ff9a90);
+  --success: light-dark(#17612f, #8fd6a5);
+  --success-bg: light-dark(#e1f2e6, #1d3325);
   --danger-bg: light-dark(#fdecea, #3d1f1c);
   /* Green for anything verified or confirmed; always has white on it. */
   --verified: #1e7d3c;
@@ -168,10 +170,15 @@ button:disabled {
   color: var(--danger);
 }
 p.error,
-.notice {
+.notice,
+.success {
   padding: 0.625rem 0.875rem;
   border-radius: var(--radius);
   background: var(--danger-bg);
+}
+.success {
+  background: var(--success-bg);
+  color: var(--success);
 }
 .visually-hidden {
   position: absolute;

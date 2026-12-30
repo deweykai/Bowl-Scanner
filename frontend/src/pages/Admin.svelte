@@ -1,6 +1,7 @@
 <script lang="ts">
   import { api, errorMessage, type User } from '../lib/api'
   import InventoryKey from '../lib/InventoryKey.svelte'
+  import Outcome from '../lib/Outcome.svelte'
   import { session } from '../lib/session.svelte'
   import UserRow from '../lib/UserRow.svelte'
 
@@ -87,9 +88,7 @@
         <input type="checkbox" bind:checked={added.is_admin} />
         Admin: can manage users
       </label>
-      {#if result.message}
-        <p class={result.ok ? 'muted' : 'error'} role="status">{result.message}</p>
-      {/if}
+      <Outcome {result} />
       <button class="primary">Add user</button>
     </form>
 

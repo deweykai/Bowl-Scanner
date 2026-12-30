@@ -1,5 +1,6 @@
 <script lang="ts">
   import { api, errorMessage } from './api'
+  import Outcome from './Outcome.svelte'
   import { session } from './session.svelte'
 
   /** Lets an admin set the inventory key that everyone's lookups use. */
@@ -42,9 +43,7 @@
     <span>Key</span>
     <input type="password" bind:value={key} required autocomplete="off" />
   </label>
-  {#if result.message}
-    <p class={result.ok ? 'muted' : 'error'} role="status">{result.message}</p>
-  {/if}
+  <Outcome {result} />
   <button class="primary" disabled={busy}>{busy ? 'Checking…' : 'Save key'}</button>
   {#if saved}
     <button type="button" class="danger" disabled={busy} onclick={remove}>Remove key</button>
